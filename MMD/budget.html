@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Gestion du Budget | THE STARS</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body { background-color: #f4f6f8; }
+    td[contenteditable="true"] {
+      white-space: nowrap;
+      min-width: 120px;
+      padding: 8px;
+      cursor: text;
+    }
+    .balance {
+      display: flex;
+      justify-content: center;
+      gap: 30px;
+      font-weight: bold;
+      font-size: 1.3rem;
+      margin-top: 20px;
+    }
+    .balance div {
+      padding: 10px 20px;
+      border-radius: 8px;
+      color: white;
+      min-width: 120px;
+      user-select: none;
+    }
+    .balance .gain { background-color: #28a745; }
+    .balance .depense { background-color: #dc3545; }
+    .balance .solde { background-color: #007bff; }
+    .btn-delete-row {
+      cursor: pointer;
+      color: red;
+      font-weight: bold;
+      font-size: 1.2rem;
+      user-select: none;
+    }
+  </style>
+</head>
+<body>
+<script>
+  if (localStorage.getItem("authStars") !== "true") {
+    window.location.href = "index.html";
+  }
+</script>
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+  <div class="container-fluid">
+    <a class="navbar-brand fw-bold" href="index.html">🌟 THE STARS</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
+      aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse justify-content-end" id="navbarNav">
+      <ul class="navbar-nav">
+        <li class="nav-item"><a class="nav-link" href="acceuil.html">🏠 Accueil</a></li>
+        <li class="nav-item"><a class="nav-link" href="bureau.html">🧑‍💼 Bureau</a></li>
+        <li class="nav-item"><a class="nav-link" href="evenements.html">📅 Événements</a></li>
+        <li class="nav-item"><a class="nav-link active" href="budget.html">💰 Budget</a></li>
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<div class="container my-5">
+  <h2 class="mb-4 text-primary text-center">Gestion du Budget</h2>
+
+  <div id="budgetAlert" class="alert alert-danger text-center" style="display:none;">
+    ⚠️ Attention : Le budget est négatif !
+  </div>
+  <div id="dateAlert" class="alert alert-warning text-center" style="display:none;">
+    ⚠️ Certaines dates sont invalides. Utilisez le format JJ/MM/AAAA.
+  </div>
+
+  <div class="mb-3">
+    <input type="text" id="searchInput" class="form-control" placeholder="Rechercher dans le budget..." />
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-bordered align-middle text-center" id="budgetTable">
+      <thead class="table-secondary">
+        <tr>
+          <th>Date</th>
+          <th>Motif</th>
+          <th>Type</th>
+          <th>Montant</th>
+          <th>Supprimer</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td contenteditable="true"></td>
+          <td contenteditable="true"></td>
+          <td>
+            <select>
+              <option value="" selected></option>
+              <option value="gain">Gain</option>
+              <option value="dépense">Dépense</option>
+            </select>
+          </td>
+          <td contenteditable="true"></td>
+          <td><span class="btn-delete-row" title="Supprimer cette ligne">&times;</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="text-center mt-3">
+    <button class="btn btn-success me-2" onclick="addRow()">+ Ajouter une ligne</button>
+    <button class="btn btn-danger" onclick="resetBudget()">🗑 Réinitialiser</button>
+  </div>
+
+  <div class="balance text-center" id="balanceInfo">
+    <div class="gain">Gains : 0 FCFA</div>
+    <div class="depense">Dépenses : 0 FCFA</div>
+    <div class="solde">Solde : 0 FCFA</div>
+  </div>
+</div>
+
+<script>
+function isValidDate(dateStr) {
+  if (!dateStr) return true;
+  const [d,m,y] = dateStr.split('/');
+  if(!d||!m||!y) return false;
+  const date = new Date(`${y}-${m}-${d}`);
+  return date && date.getFullYear()==y && (date.getMonth()+1)==m && date.getDate()==d;
+}
+
+function addRow() {
+  const tbody = document.querySelector("#budgetTable tbody");
+  const newRow = document.createElement("tr");
+
+  const tdDate = document.createElement("td");
+  tdDate.contentEditable = "true";
+  newRow.appendChild(tdDate);
+
+  const tdMotif = document.createElement("td");
+  tdMotif.contentEditable = "true";
+  newRow.appendChild(tdMotif);
+
+  const tdType = document.createElement("td");
+  const select = document.createElement("select");
+  ["","Gain","Dépense"].forEach(opt=>{
+    const option=document.createElement("option");
+    option.value=opt.toLowerCase();
+    option.text=opt;
+    select.appendChild(option);
+  });
+  tdType.appendChild(select);
+  newRow.appendChild(tdType);
+
+  const tdMontant = document.createElement("td");
+  tdMontant.contentEditable="true";
+  newRow.appendChild(tdMontant);
+
+  const tdDel = document.createElement("td");
+  const btnDel=document.createElement("span");
+  btnDel.className="btn-delete-row";
+  btnDel.title="Supprimer cette ligne";
+  btnDel.innerHTML="&times;";
+  btnDel.onclick=()=>{
+    newRow.remove();
+    updateBalance();
+    saveData();
+  };
+  tdDel.appendChild(btnDel);
+  newRow.appendChild(tdDel);
+
+  tbody.appendChild(newRow);
+  attachListeners();
+  updateBalance();
+  saveData();
+}
+
+function resetBudget() {
+  if(confirm("Réinitialiser toutes les données ?")) {
+    localStorage.removeItem('budgetData');
+    location.reload();
+  }
+}
+
+function saveData() {
+  const rows=document.querySelectorAll("#budgetTable tbody tr");
+  const data=Array.from(rows).map(row=>{
+    const date=row.cells[0].innerText.trim();
+    const motif=row.cells[1].innerText.trim();
+    const typeSelect=row.cells[2].querySelector("select");
+    const type=typeSelect?typeSelect.value:"";
+    const montant=row.cells[3].innerText.trim();
+    return [date,motif,type,montant];
+  });
+  localStorage.setItem('budgetData',JSON.stringify(data));
+}
+
+function loadData() {
+  const data=JSON.parse(localStorage.getItem('budgetData')||"[]");
+  if(!data.length) return;
+  const tbody=document.querySelector("#budgetTable tbody");
+  tbody.innerHTML="";
+  data.forEach(r=>{
+    const tr=document.createElement("tr");
+
+    const tdDate=document.createElement("td");
+    tdDate.contentEditable="true";
+    tdDate.innerText=r[0];
+    tr.appendChild(tdDate);
+
+    const tdMotif=document.createElement("td");
+    tdMotif.contentEditable="true";
+    tdMotif.innerText=r[1];
+    tr.appendChild(tdMotif);
+
+    const tdType=document.createElement("td");
+    const select=document.createElement("select");
+    ["","Gain","Dépense"].forEach(opt=>{
+      const option=document.createElement("option");
+      option.value=opt.toLowerCase();
+      option.text=opt;
+      select.appendChild(option);
+    });
+    select.value=r[2];
+    tdType.appendChild(select);
+    tr.appendChild(tdType);
+
+    const tdMontant=document.createElement("td");
+    tdMontant.contentEditable="true";
+    tdMontant.innerText=r[3];
+    tr.appendChild(tdMontant);
+
+    const tdDel=document.createElement("td");
+    const btnDel=document.createElement("span");
+    btnDel.className="btn-delete-row";
+    btnDel.title="Supprimer cette ligne";
+    btnDel.innerHTML="&times;";
+    btnDel.onclick=()=>{
+      tr.remove();
+      updateBalance();
+      saveData();
+    };
+    tdDel.appendChild(btnDel);
+    tr.appendChild(tdDel);
+
+    tbody.appendChild(tr);
+  });
+}
+
+function updateBalance() {
+  let gain=0,depense=0;
+  let dateValid=true;
+  document.querySelectorAll("#budgetTable tbody tr").forEach(row=>{
+    const dateCell=row.cells[0];
+    const typeCell=row.cells[2];
+    const amtCell=row.cells[3];
+
+    const date=dateCell.innerText.trim();
+    const typeSelect=typeCell.querySelector("select");
+    const type=typeSelect?typeSelect.value:"";
+    const amt=parseFloat(amtCell.innerText.replace(',','.'))||0;
+
+    dateCell.style.backgroundColor=isValidDate(date)?"#fff":"#f8d7da";
+    if(!isValidDate(date)) dateValid=false;
+
+    if(type==="gain"){ gain+=amt; amtCell.style.color="green"; }
+    else if(type==="dépense"||type==="depense"){ depense+=amt; amtCell.style.color="red"; }
+    else amtCell.style.color="";
+  });
+
+  const balance=gain-depense;
+
+  document.getElementById("balanceInfo").innerHTML=`
+    <div class="gain">Gains : <strong>${gain.toFixed(0)} FCFA</strong></div>
+    <div class="depense">Dépenses : <strong>${depense.toFixed(0)} FCFA</strong></div>
+    <div class="solde" style="background-color: ${balance>=0?'#28a745':'#dc3545'};">
+      Solde : <strong>${balance.toFixed(0)} FCFA</strong>
+    </div>
+  `;
+  document.getElementById("budgetAlert").style.display=balance<0?"block":"none";
+  document.getElementById("dateAlert").style.display=!dateValid?"block":"none";
+
+  saveData();
+}
+
+function attachListeners() {
+  document.querySelectorAll("#budgetTable td[contenteditable='true']").forEach(td=>{
+    td.oninput=()=>{
+      updateBalance();
+      saveData();
+    };
+
+    if(td.cellIndex===0){
+      td.onclick=()=>{
+        if(td.querySelector("input")) return;
+        const input=document.createElement("input");
+        input.type="date";
+        const parts=td.innerText.split('/');
+        if(parts.length===3) input.value=`${parts[2]}-${parts[1]}-${parts[0]}`;
+        input.onblur=()=>{
+          if(input.value){
+            const [y,m,d]=input.value.split('-');
+            td.innerText=`${d}/${m}/${y}`;
+          }
+          updateBalance();
+          saveData();
+          td.removeChild(input);
+        };
+        td.innerText='';
+        td.appendChild(input);
+        input.focus();
+      };
+    }
+  });
+
+  document.querySelectorAll("#budgetTable select").forEach(sel=>{
+    sel.onchange=()=>{
+      updateBalance();
+      saveData();
+    };
+  });
+
+  document.querySelectorAll(".btn-delete-row").forEach(btn=>{
+    btn.onclick=()=>{
+      const row=btn.closest("tr");
+      if(row){
+        row.remove();
+        updateBalance();
+        saveData();
+      }
+    };
+  });
+}
+
+document.getElementById("searchInput").addEventListener("input",()=>{
+  const filter=document.getElementById("searchInput").value.toLowerCase();
+  document.querySelectorAll("#budgetTable tbody tr").forEach(row=>{
+    const text=row.innerText.toLowerCase();
+    row.style.display=text.includes(filter)?"":"none";
+  });
+});
+
+window.onload=()=>{
+  loadData();
+  attachListeners();
+  updateBalance();
+};
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

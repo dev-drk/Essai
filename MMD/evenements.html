@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Répertoire d’Activités et Réalisations | La Coordination</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>
+  body { background-color: #f4f6f8; }
+  h2 { color: #0d6efd; }
+  td[contenteditable="true"] { white-space: pre-wrap; min-width: 100px; padding: 6px; }
+  .btn-danger, .btn-outline-danger { font-size: 1rem; line-height: 1; }
+  td.delete-cell { text-align: center; vertical-align: middle; width: 60px; }
+  @media (max-width: 768px) {
+    table { font-size: 0.8rem; }
+    td, th { padding: 0.3rem !important; }
+    .btn { font-size: 0.8rem; padding: 0.25rem 0.5rem; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+  <div class="container-fluid">
+    <a class="navbar-brand fw-bold" href="#">🌟 Commission d'Administration</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse justify-content-end" id="navbarNav">
+      <ul class="navbar-nav">
+        <li class="nav-item"><a class="nav-link" href="acceuil.html">🏠 Accueil</a></li>
+        <li class="nav-item"><a class="nav-link" href="bureau.html">🧑‍💼 Bureau</a></li>
+        <li class="nav-item"><a class="nav-link active" href="evenements.html">📅 Événements</a></li>
+        <li class="nav-item"><a class="nav-link" href="budget.html">💰 Budget</a></li>
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<div class="container my-5">
+  <h2 class="mb-4 text-center">Répertoire d’Activités et Réalisations</h2>
+
+  <div class="mb-3 text-center">
+    <label for="imgInput" class="form-label">Ajouter un logo personnalisé :</label>
+    <input type="file" id="imgInput" accept="image/*" class="form-control w-50 mx-auto">
+  </div>
+
+  <div class="text-center mb-4">
+    <button class="btn btn-success me-2" id="btnAddEvent">+ Ajouter une activité</button>
+    <button class="btn btn-outline-primary me-2" id="btnExport">📄 Exporter le répertoire</button>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-bordered align-middle text-center" id="mainTable">
+      <thead class="table-secondary">
+        <tr>
+          <th>ID</th>
+          <th>Date</th>
+          <th>Lieu</th>
+          <th>Instigateurs</th>
+          <th>Participants</th>
+          <th>Statut</th>
+          <th>Appréciation</th>
+          <th>🗑</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/docx@7.2.0/build/index.min.js"></script>
+<script>
+const { Document, Packer, Paragraph, Table, TableCell, TableRow, WidthType, BorderStyle, AlignmentType, ImageRun } = window.docx;
+const tbody = document.querySelector("#mainTable tbody");
+const btnAddEvent = document.getElementById("btnAddEvent");
+const btnExport = document.getElementById("btnExport");
+const imgInput = document.getElementById("imgInput");
+
+let eventCount = 0;
+let customLogoArrayBuffer = null;
+
+// Charger les événements depuis localStorage
+function loadEvents() {
+  const saved = JSON.parse(localStorage.getItem("eventsData") || "[]");
+  saved.forEach(data => addRow(data, false));
+}
+
+// Sauvegarder les événements et synchroniser avec l'accueil
+function saveEvents() {
+  const data = Array.from(tbody.rows).map(row => {
+    return Array.from(row.cells).slice(0,7).map(td => {
+      const sel = td.querySelector("select");
+      return sel ? sel.value : td.innerText.trim();
+    });
+  });
+  localStorage.setItem("eventsData", JSON.stringify(data));
+  localStorage.setItem("updateEventsCounter", Date.now()); // notifier index.html
+}
+
+// Logo personnalisé
+imgInput.addEventListener("change", (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) { customLogoArrayBuffer = e.target.result; };
+  reader.readAsArrayBuffer(file);
+});
+
+// Ajouter une ligne activité
+btnAddEvent.addEventListener("click", () => addRow());
+
+function addRow(data=null, save=true){
+  eventCount++;
+  const id = data ? data[0] : "Gfr25A" + String(eventCount).padStart(2,"0");
+
+  const tr = document.createElement("tr");
+  tr.innerHTML = `
+    <td class="fw-bold text-primary">${id}</td>
+    <td contenteditable="true">${data ? data[1] : ""}</td>
+    <td contenteditable="true">${data ? data[2] : ""}</td>
+    <td contenteditable="true">${data ? data[3] : ""}</td>
+    <td contenteditable="true">${data ? data[4] : ""}</td>
+    <td>
+      <select class="form-select form-select-sm">
+        <option value=""></option>
+        <option value="Achévé"${data && data[5]==="Achévé" ? " selected" : ""}>Achévé</option>
+        <option value="Inachévé"${data && data[5]==="Inachévé" ? " selected" : ""}>Inachévé</option>
+      </select>
+    </td>
+    <td>
+      <select class="form-select form-select-sm">
+        <option value=""></option>
+        <option value="Bien"${data && data[6]==="Bien" ? " selected" : ""}>Bien</option>
+        <option value="Très Bien"${data && data[6]==="Très Bien" ? " selected" : ""}>Très Bien</option>
+        <option value="Excellent"${data && data[6]==="Excellent" ? " selected" : ""}>Excellent</option>
+      </select>
+    </td>
+    <td class="delete-cell"><button class="btn btn-danger btn-sm">🗑</button></td>
+  `;
+
+  tr.querySelector("button").addEventListener("click", () => {
+    if(confirm("Supprimer cette activité ?")) { tr.remove(); saveEvents(); }
+  });
+
+  Array.from(tr.querySelectorAll("td[contenteditable='true']")).forEach(td => td.addEventListener("input", saveEvents));
+  Array.from(tr.querySelectorAll("select")).forEach(sel => sel.addEventListener("change", saveEvents));
+
+  tbody.appendChild(tr);
+  if(save) saveEvents();
+}
+
+// Export Word
+btnExport.addEventListener("click", exportWord);
+
+async function exportWord() {
+  if(tbody.rows.length===0){ alert("Aucune activité à exporter."); return; }
+
+  const defaultLogoUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e5/Star_icon-72a7cf.svg/1024px-Star_icon-72a7cf.svg.png";
+  const logoData = customLogoArrayBuffer || await fetch(defaultLogoUrl).then(r=>r.arrayBuffer());
+
+  const headerTitles = ["ID","Date","Lieu","Instigateurs","Participants","Statut","Appréciation"];
+  const rows = [];
+
+  // En-têtes
+  rows.push(new TableRow({
+    children: headerTitles.map(title => new TableCell({
+      children: [new Paragraph({ text:title, bold:true })],
+      shading: { fill: "D9E1F2" },
+      borders: allBorders()
+    }))
+  }));
+
+  // Lignes activités
+  Array.from(tbody.rows).forEach(row=>{
+    const cells = Array.from(row.cells).slice(0,7).map(td=>{ const sel=td.querySelector("select"); return sel ? sel.value : td.innerText.trim(); });
+    rows.push(new TableRow({ children: cells.map(text=>new TableCell({ children:[new Paragraph(text)], borders:allBorders() })) }));
+  });
+
+  const doc = new Document({
+    sections: [{
+      children:[
+        new Paragraph({ children:[new ImageRun({ data:logoData, transformation:{width:80,height:80}})], alignment:AlignmentType.CENTER, spacing:{after:200} }),
+        new Paragraph({ text:"Répertoire d’Activités et Réalisations - La Coordination", heading:"Heading1", alignment:AlignmentType.CENTER, spacing:{after:400} }),
+        new Table({ rows, width:{size:100,type:WidthType.PERCENTAGE}, alignment:AlignmentType.CENTER })
+      ]
+    }]
+  });
+
+  Packer.toBlob(doc).then(blob=>{
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download="Repertoire_Activites_la_Coordination.docx";
+    a.click();
+  });
+}
+
+function allBorders() {
+  return { top:{style:BorderStyle.SINGLE,size:1,color:"000000"}, bottom:{style:BorderStyle.SINGLE,size:1,color:"000000"}, left:{style:BorderStyle.SINGLE,size:1,color:"000000"}, right:{style:BorderStyle.SINGLE,size:1,color:"000000"} };
+}
+
+// Initialisation
+loadEvents();
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
